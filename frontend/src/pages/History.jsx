@@ -1,19 +1,41 @@
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import API_BASE_URL from "../api";
 
-const API_URL = "http://localhost:5000/api/scrapes";
+const API_URL = `${API_BASE_URL}/api/scrapes`;
 
 export default function History() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
+
   useEffect(() => {
     async function fetchHistory() {
+      if (!token) {
+        navigate("/login");
+        return;
+      }
+
       try {
-        const response = await fetch(API_URL);
+        const response = await fetch(API_URL, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
         const data = await response.json();
+
+        if (response.status === 401) {
+          logout();
+          navigate("/login");
+          return;
+        }
 
         if (!response.ok) {
           throw new Error(data.message || "Failed to load history.");
@@ -32,7 +54,7 @@ export default function History() {
     }
 
     fetchHistory();
-  }, []);
+  }, [token, logout, navigate]);
 
   return (
     <main className="page-container inner-page">

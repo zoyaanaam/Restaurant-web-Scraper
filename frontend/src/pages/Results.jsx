@@ -1,11 +1,15 @@
 
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import API_BASE_URL from "../api";
 
-const API_URL = "http://localhost:5000/api/scrapes";
+const API_URL = `${API_BASE_URL}/api/scrapes`;
 
 export default function Results() {
   const { id } = useParams();
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
 
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -13,12 +17,29 @@ export default function Results() {
 
   useEffect(() => {
     async function fetchResult() {
+      if (!token) {
+        navigate("/login");
+        return;
+      }
+
       setLoading(true);
       setError("");
 
       try {
-        const response = await fetch(`${API_URL}/${id}`);
+        const response = await fetch(`${API_URL}/${id}`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
         const data = await response.json();
+
+        if (response.status === 401) {
+          logout();
+          navigate("/login");
+          return;
+        }
 
         if (!response.ok) {
           throw new Error(data.message || "Could not load result.");
@@ -37,7 +58,7 @@ export default function Results() {
     }
 
     fetchResult();
-  }, [id]);
+  }, [id, token, logout, navigate]);
 
   if (loading) {
     return (
@@ -63,6 +84,7 @@ export default function Results() {
 
   const headings = result.headings || [];
   const links = result.links || [];
+  const products = result.products || [];
 
   return (
     <main className="page-container inner-page">
@@ -74,7 +96,7 @@ export default function Results() {
         <div>
           <span className="eyebrow">SCRAPE REPORT</span>
           <h1>Website Details</h1>
-          <p>Information saved in your MongoDB database.</p>
+          <p>Information extracted and saved in your MongoDB database.</p>
         </div>
 
         <span className="status-pill">Saved record</span>
@@ -134,23 +156,82 @@ export default function Results() {
             <p className="demo-note">No links available.</p>
           ) : (
             <div className="links-list">
-              {links.map((link, index) => (
-                <div className="result-link" key={index}>
-                  <span>↗</span>
-                  <div>
-                    <strong>{link.text || "Untitled link"}</strong>
-                    <p className="break-text">{link.url || ""}</p>
+              {links.map((link, index) => {
+                const linkUrl =
+                  typeof link === "string" ? link : link.url;
+
+                const linkText =
+                  typeof link === "string"
+                    ? link
+                    : link.text || link.url;
+
+                return (
+                  <div className="result-link" key={index}>
+                    <span>↗</span>
+                    <div>
+                      <strong>{linkText || "Untitled link"}</strong>
+                      {linkUrl && (
+                        <p className="break-text">
+                          <a
+                            href={linkUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {linkUrl}
+                          </a>
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
       </div>
 
+      <section className="table-card detail-card">
+        <div className="table-heading">
+          <div>
+            <h2>Extracted menu items / products</h2>
+            <p>{products.length} items found</p>
+          </div>
+        </div>
+
+        {products.length === 0 ? (
+          <p className="demo-note">
+            No menu items or products were detected on this website.
+          </p>
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Price</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {products.map((product, index) => (
+                  <tr key={index}>
+                    <td>{product.name || "Unnamed item"}</td>
+                    <td>{product.price || "Not available"}</td>
+                    <td>
+                      {product.description || "No description available"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <p className="demo-note">
-        These are sample website details stored in MongoDB, not content
-        fetched from the live website.
+        Extracted information reflects the HTML content available on the
+        submitted website at the time of scraping.
       </p>
     </main>
   );

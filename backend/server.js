@@ -2,110 +2,202 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import { MongoClient, ObjectId } from "mongodb";
+import mongoose from "mongoose";
 
+import connectDB from "./config/db.js";
+import ScrapedData from "./models/ScrapedData.js";
+import authRoutes from "./routes/authRoutes.js";
+import authMiddleware from "./middleware/authMiddleware.js";
+import scrapeWebsite from "./services/scraper.js";
+
+// Load environment variables
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors({ origin: "http://localhost:5173" }));
-app.use(express.json());
+// ===============================
+// MIDDLEWARE
+// ===============================
 
-const client = new MongoClient(process.env.MONGO_URI);
-let scrapedData;
+const allowedOrigins = [
+  "http://localhost:5173",
+  process.env.CLIENT_URL,
+].filter(Boolean);
+
+app.use(
+  cors({
+    origin: allowedOrigins,
+  })
+);
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Authentication routes
+app.use("/api/auth", authRoutes);
+
+// Protect all scraping routes
+app.use("/api/scrapes", authMiddleware);
+
+// ===============================
+// HOME ROUTE
+// ===============================
 
 app.get("/", (req, res) => {
-  res.json({ message: "Web Scraper API is running!" });
+  res.status(200).json({
+    message: "Web Scraper API is running!",
+  });
 });
+
+// ===============================
+// GET ALL SCRAPED RECORDS
+// ===============================
 
 app.get("/api/scrapes", async (req, res) => {
   try {
-    const records = await scrapedData
-      .find()
-      .sort({ scrapedDate: -1 })
-      .toArray();
+    const records = await ScrapedData.find({
+      owner: req.user.id,
+    }).sort({ scrapedDate: -1 });
 
-    res.json(records);
+    res.status(200).json(records);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to fetch records" });
+    console.error("Fetch records error:", error);
+
+    res.status(500).json({
+      message: "Failed to fetch records",
+    });
   }
 });
+
+// ===============================
+// GET SINGLE SCRAPED RECORD
+// ===============================
 
 app.get("/api/scrapes/:id", async (req, res) => {
   try {
-    if (!ObjectId.isValid(req.params.id)) {
-      return res.status(400).json({ message: "Invalid record ID" });
-    }
-
-    const record = await scrapedData.findOne({
-      _id: new ObjectId(req.params.id),
-    });
-
-    if (!record) {
-      return res.status(404).json({ message: "Record not found" });
-    }
-
-    res.json(record);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to fetch record" });
-  }
-});
-
-app.post("/api/scrapes", async (req, res) => {
-  try {
-    const { url, pageTitle, headings, links, products } = req.body;
-
-    if (
-      typeof url !== "string" ||
-      !/^https?:\/\//i.test(url) ||
-      typeof pageTitle !== "string" ||
-      !Array.isArray(headings) ||
-      !Array.isArray(links)
-    ) {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.status(400).json({
-        message: "Provide a valid URL, title, headings and links",
+        message: "Invalid record ID",
       });
     }
 
-    const record = {
-      url,
-      pageTitle,
-      scrapedDate: new Date(),
-      headings,
-      links,
-      products: Array.isArray(products) ? products : [],
-    };
-
-    const result = await scrapedData.insertOne(record);
-
-    res.status(201).json({
-      message: "Record saved successfully",
-      record: { _id: result.insertedId, ...record },
+    const record = await ScrapedData.findOne({
+      _id: req.params.id,
+      owner: req.user.id,
     });
+
+    if (!record) {
+      return res.status(404).json({
+        message: "Record not found",
+      });
+    }
+
+    res.status(200).json(record);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to save record" });
+    console.error("Fetch single record error:", error);
+
+    res.status(500).json({
+      message: "Failed to fetch record",
+    });
   }
 });
 
-async function startServer() {
+// ===============================
+// SAVE SCRAPED RECORD
+// ===============================
+
+
+app.post("/api/scrapes", async (req, res) => {
   try {
-    await client.connect();
+    const { url } = req.body || {};
 
-    const db = client.db(process.env.DB_NAME);
-    scrapedData = db.collection("scraped_data");
+    if (!url) {
+      return res.status(400).json({
+        message: "Website URL is required",
+      });
+    }
 
-    await db.command({ ping: 1 });
+    // Scrape the actual website
+    const scrapedResult = await scrapeWebsite(url);
 
-    app.listen(PORT, () => {
-      console.log(`Server running at http://localhost:${PORT}`);
-      console.log("MongoDB connected successfully!");
+    // Save scraped information in MongoDB
+    const record = await ScrapedData.create({
+      owner: req.user.id,
+      url: scrapedResult.url,
+      pageTitle: scrapedResult.pageTitle,
+      headings: scrapedResult.headings,
+      links: scrapedResult.links,
+      products: scrapedResult.products,
+    });
+
+    res.status(201).json({
+      message: "Website scraped and saved successfully!",
+      record,
+    });
+
+  } catch (error) {
+    console.error("Scraping error:", error.message);
+
+    res.status(500).json({
+      message: "Failed to scrape website",
+      error: error.message,
+    });
+  }
+});
+
+// ===============================
+// DELETE SCRAPED RECORD
+// ===============================
+
+app.delete("/api/scrapes/:id", async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid record ID",
+      });
+    }
+
+    const record = await ScrapedData.findOneAndDelete({
+      _id: req.params.id,
+      owner: req.user.id,
+    });
+
+    if (!record) {
+      return res.status(404).json({
+        message: "Record not found",
+      });
+    }
+
+    res.status(200).json({
+      message: "Record deleted successfully",
     });
   } catch (error) {
-    console.error("Failed to connect to MongoDB:", error.message);
+    console.error("Delete record error:", error);
+
+    res.status(500).json({
+      message: "Failed to delete record",
+    });
+  }
+});
+
+// ===============================
+// START SERVER
+// ===============================
+
+async function startServer() {
+  try {
+    await connectDB();
+
+    app.listen(PORT, () => {
+      console.log("--------------------------------");
+      console.log("Web Scraper Backend Started");
+      console.log(`Server: http://localhost:${PORT}`);
+      console.log(`Database: ${mongoose.connection.name}`);
+      console.log("--------------------------------");
+    });
+  } catch (error) {
+    console.error("Server startup failed:", error.message);
     process.exit(1);
   }
 }

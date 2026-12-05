@@ -1,7 +1,9 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import "./Home.css";
+import API_BASE_URL from "../api";
 
 const iconProps = {
   fill: "none",
@@ -35,11 +37,18 @@ export default function Home() {
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const { token, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   async function handleScrape(event) {
     event.preventDefault();
     setError("");
+
+    if (!isAuthenticated || !token) {
+      navigate("/login");
+      return;
+    }
 
     let website;
 
@@ -56,68 +65,32 @@ export default function Home() {
 
     setLoading(true);
 
-    // Demonstration data for a restaurant website.
-    // The assignment allows sample data instead of live scraping.
-    const restaurantName = website.hostname
-      .replace(/^www\./, "")
-      .split(".")[0]
-      .replace(/[-_]/g, " ")
-      .replace(/\b\w/g, (char) => char.toUpperCase());
-
-    const sampleData = {
-      url: website.href,
-      pageTitle: `${restaurantName} | Restaurant Information`,
-      headings: [
-        `Restaurant: ${restaurantName}`,
-        "Cuisine: Multi-cuisine",
-        "Address: Sample restaurant address",
-        "Rating: 4.5/5 (sample)",
-        "Opening Hours: 10:00 AM - 10:00 PM (sample)",
-        "Menu and Specialties",
-      ],
-      links: [
-        { text: "Restaurant Home", url: website.origin + "/" },
-        { text: "Menu", url: website.origin + "/menu" },
-        { text: "Contact and Location", url: website.origin + "/contact" },
-        { text: "Reservations", url: website.origin + "/reservations" },
-      ],
-      products: [
-        {
-          name: "Signature Dish",
-          price: "₹299",
-          category: "Main Course",
-        },
-        {
-          name: "Chef's Special",
-          price: "₹399",
-          category: "Specialty",
-        },
-        {
-          name: "Dessert Special",
-          price: "₹149",
-          category: "Dessert",
-        },
-      ],
-    };
-
     try {
-      const response = await fetch("http://localhost:5000/api/scrapes", {
+      const response = await fetch(`${API_BASE_URL}/api/scrapes`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(sampleData),
+        body: JSON.stringify({
+          url: website.href,
+        }),
       });
 
       const data = await response.json();
 
+      if (response.status === 401) {
+        setError("Your session has expired. Please login again.");
+        return;
+      }
+
       if (!response.ok) {
-        throw new Error(data.message || "Failed to save the result.");
+        throw new Error(data.message || "Failed to scrape website.");
       }
 
       navigate(`/results/${data.record._id}`);
     } catch (error) {
-      console.error("Restaurant scrape request failed:", error);
+      console.error("Scraping request failed:", error);
 
       setError(
         error.message === "Failed to fetch"
@@ -183,7 +156,7 @@ export default function Home() {
                 {loading ? (
                   <>
                     <span className="hm-spinner" />
-                    Processing
+                    Scraping...
                   </>
                 ) : (
                   <>
@@ -201,37 +174,37 @@ export default function Home() {
           </form>
 
           <p className="hm-note">
-            Demo mode: restaurant details and menu items are sample data,
-            not information extracted from the live website.
+            Live mode: information is extracted from the submitted website.
+            Results depend on the website's available HTML content.
           </p>
         </div>
 
         <div className="hm-report" aria-hidden="true">
           <div className="hm-report-head">
             <span className="hm-report-label">RESTAURANT REPORT</span>
-            <span className="hm-report-url">sample-restaurant.com</span>
+            <span className="hm-report-url">live-data.example</span>
           </div>
 
           <div className="hm-report-block">
-            <span className="hm-report-key">Restaurant</span>
-            <p>The Golden Table</p>
+            <span className="hm-report-key">Website information</span>
+            <p>Live website extraction</p>
           </div>
 
           <div className="hm-report-block">
-            <span className="hm-report-key">Restaurant details</span>
+            <span className="hm-report-key">Extracted content</span>
             <ul>
-              <li><b>01</b> Multi-cuisine</li>
-              <li><b>02</b> Rating: 4.5/5 (sample)</li>
-              <li><b>03</b> Opening hours</li>
+              <li><b>01</b> Page headings</li>
+              <li><b>02</b> Website links</li>
+              <li><b>03</b> Menu and products</li>
             </ul>
           </div>
 
           <div className="hm-report-block">
-            <span className="hm-report-key">Sample menu</span>
+            <span className="hm-report-key">Database</span>
             <ul>
-              <li><b>₹299</b> Signature Dish</li>
-              <li><b>₹399</b> Chef's Special</li>
-              <li><b>₹149</b> Dessert Special</li>
+              <li><b>01</b> MongoDB storage</li>
+              <li><b>02</b> Saved reports</li>
+              <li><b>03</b> User-specific history</li>
             </ul>
           </div>
         </div>
@@ -241,13 +214,13 @@ export default function Home() {
         <article>
           <span className="hm-step-no">01</span>
           <h3>Enter a restaurant URL</h3>
-          <p>Provide the website address of the restaurant you want to explore.</p>
+          <p>Provide the website address you want to explore.</p>
         </article>
 
         <article>
           <span className="hm-step-no">02</span>
-          <h3>Explore restaurant details</h3>
-          <p>Review sample information about cuisine, location, menu, and links.</p>
+          <h3>Explore extracted details</h3>
+          <p>Review headings, links, and available menu information.</p>
         </article>
 
         <article>
@@ -263,8 +236,8 @@ export default function Home() {
           <h2>A closer look at restaurant websites.</h2>
           <p>
             Restaurant Web Scraper is a CSE 3395 minor project that
-            demonstrates how restaurant website information can be organized
-            into a structured report.
+            demonstrates how restaurant website information can be extracted
+            and organized into structured reports.
           </p>
           <p>
             The application uses React for its interface, Express and Node.js
@@ -283,11 +256,11 @@ export default function Home() {
           </div>
           <div>
             <dt>Information</dt>
-            <dd>Restaurant details, menu items, and links</dd>
+            <dd>Website headings, menu items, and links</dd>
           </div>
           <div>
             <dt>Current mode</dt>
-            <dd>Demonstration using sample data</dd>
+            <dd>Live website extraction</dd>
           </div>
         </dl>
       </section>
