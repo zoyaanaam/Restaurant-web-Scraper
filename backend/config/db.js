@@ -2,18 +2,18 @@
 import mongoose from "mongoose";
 
 const connectDB = async () => {
-  const configuredUri = process.env.MONGODB_URI?.trim();
-  const isProduction = process.env.NODE_ENV === "production";
+  const uri = process.env.MONGODB_URI?.trim();
 
-  if (!configuredUri && isProduction) {
+  if (!uri) {
     throw new Error(
-      "MONGODB_URI is required in production. Configure it in the deployment environment."
+      "MONGODB_URI is missing. Configure your database connection in environment variables."
     );
   }
 
-  const uri = configuredUri || "mongodb://127.0.0.1:27017/webscraper";
-
-  await mongoose.connect(uri, { dbName: "webscraper" });
+  await mongoose.connect(uri, {
+    dbName: "webscraper",
+    serverSelectionTimeoutMS: 15000,
+  });
 
   console.log("MongoDB connected successfully!");
   console.log(`Database: ${mongoose.connection.name}`);
