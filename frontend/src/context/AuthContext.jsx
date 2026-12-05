@@ -1,7 +1,6 @@
 
-import { createContext, useContext, useState } from "react";
-
-const AuthContext = createContext(null);
+import { useCallback, useMemo, useState } from "react";
+import AuthContext from "./auth";
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() =>
@@ -18,37 +17,34 @@ export function AuthProvider({ children }) {
     }
   });
 
-  function login(authToken, userData) {
+  const login = useCallback((authToken, userData) => {
     localStorage.setItem("token", authToken);
     localStorage.setItem("user", JSON.stringify(userData));
 
     setToken(authToken);
     setUser(userData);
-  }
+  }, []);
 
-  function logout() {
+  const logout = useCallback(() => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
 
     setToken(null);
     setUser(null);
-  }
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      token,
+      user,
+      isAuthenticated: Boolean(token),
+      login,
+      logout,
+    }),
+    [token, user, login, logout]
+  );
 
   return (
-    <AuthContext.Provider
-      value={{
-        token,
-        user,
-        isAuthenticated: Boolean(token),
-        login,
-        logout,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  return useContext(AuthContext);
 }

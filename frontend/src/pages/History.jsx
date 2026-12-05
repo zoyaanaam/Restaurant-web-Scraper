@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/auth";
 import API_BASE_URL from "../api";
 
 const API_URL = `${API_BASE_URL}/api/scrapes`;
@@ -10,6 +10,7 @@ export default function History() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deletingId, setDeletingId] = useState(null);
 
   const { token, logout } = useAuth();
   const navigate = useNavigate();
@@ -55,6 +56,45 @@ export default function History() {
 
     fetchHistory();
   }, [token, logout, navigate]);
+
+  async function handleDelete(id) {
+    if (!window.confirm("Delete this saved scrape? This cannot be undone.")) {
+      return;
+    }
+
+    setError("");
+    setDeletingId(id);
+
+    try {
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const data = await response.json();
+
+      if (response.status === 401) {
+        logout();
+        navigate("/login");
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to delete record.");
+      }
+
+      setHistory((records) => records.filter((record) => record._id !== id));
+    } catch (err) {
+      setError(
+        err.message === "Failed to fetch"
+          ? "Cannot connect to the backend. Check that the server is running."
+          : err.message
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <main className="page-container inner-page">
@@ -123,6 +163,15 @@ export default function History() {
                       >
                         View
                       </Link>
+                      {" "}
+                      <button
+                        className="text-button"
+                        type="button"
+                        disabled={deletingId === item._id}
+                        onClick={() => handleDelete(item._id)}
+                      >
+                        {deletingId === item._id ? "Deleting..." : "Delete"}
+                      </button>
                     </td>
                   </tr>
                 ))}
