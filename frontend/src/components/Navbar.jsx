@@ -1,6 +1,5 @@
-
 import { useState, useEffect } from "react";
-import { NavLink, Link, useNavigate } from "react-router-dom";
+import { NavLink, Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/auth";
 
 // Theme (matches Home.css "aurora studio")
@@ -284,6 +283,7 @@ export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
 
   const navigate = useNavigate();
+  const location = useLocation();
   const isMobile = useIsMobile();
 
   // Close mobile menu when switching to desktop
@@ -303,10 +303,38 @@ export default function Navbar() {
     };
   }, []);
 
+  // After navigating to Home from another page, scroll to the About section
+  useEffect(() => {
+    if (location.pathname !== "/" || location.state?.scrollTo !== "about") {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      document.getElementById("about")?.scrollIntoView({ behavior: "smooth" });
+
+      // clear the state so a refresh doesn't scroll again
+      navigate("/", { replace: true, state: null });
+    }, 100);
+
+    return () => clearTimeout(timer);
+  }, [location, navigate]);
+
   // Close menu
   const closeMenu = () => {
     setOpen(false);
   };
+
+  // About link: works from any page
+  function handleAbout(event) {
+    event.preventDefault();
+    closeMenu();
+
+    if (location.pathname === "/") {
+      document.getElementById("about")?.scrollIntoView({ behavior: "smooth" });
+    } else {
+      navigate("/", { state: { scrollTo: "about" } });
+    }
+  }
 
   // Hover effects
   const hoverProps = (name) => ({
@@ -407,8 +435,8 @@ export default function Navbar() {
 
           {/* ABOUT */}
           <a
-            href="#about"
-            onClick={closeMenu}
+            href="/#about"
+            onClick={handleAbout}
             style={linkStyle(false, hovered === "about", isMobile)}
             {...hoverProps("about")}
           >
