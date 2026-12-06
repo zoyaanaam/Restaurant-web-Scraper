@@ -16,35 +16,59 @@ dotenv.config();
 
 export const app = express();
 
-// ===============================
-// MIDDLEWARE
-// ===============================
+// =================================
+// CORS CONFIGURATION
+// =================================
 
 const allowedOrigins = [
-  process.env.CLIENT_URL ? new URL(process.env.CLIENT_URL).origin : null,
-  ...(process.env.NODE_ENV === "production" ? [] : ["http://localhost:5173"]),
-].filter(Boolean);
+  "https://web-scraper-1-w5l6.onrender.com",
+  "http://localhost:5173",
+];
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      callback(null, !origin || allowedOrigins.includes(origin));
-    },
-  })
-);
+// Add optional CLIENT_URL from Render environment
+if (process.env.CLIENT_URL) {
+  try {
+    allowedOrigins.push(new URL(process.env.CLIENT_URL).origin);
+  } catch {
+    console.error("Invalid CLIENT_URL environment variable");
+  }
+}
+
+const corsOptions = {
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      console.error("Blocked by CORS:", origin);
+      callback(new Error("Not allowed by CORS"));
+    }
+  },
+
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+
+  allowedHeaders: ["Content-Type", "Authorization"],
+
+  credentials: true,
+
+  optionsSuccessStatus: 204,
+};
+
+// Handle CORS before all routes
+app.use(cors(corsOptions));
+
+// Explicitly handle preflight requests
+app.options(/.*/, cors(corsOptions));
+
+// =================================
+// GENERAL MIDDLEWARE
+// =================================
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Authentication routes
-app.use("/api/auth", authRoutes);
-
-// Protect all scraping routes
-app.use("/api/scrapes", authMiddleware);
-
-// ===============================
+// =================================
 // HOME ROUTE
-// ===============================
+// =================================
 
 app.get("/", (req, res) => {
   res.status(200).json({
@@ -52,17 +76,34 @@ app.get("/", (req, res) => {
   });
 });
 
+// =================================
+// HEALTH CHECK
+// =================================
+
 app.get("/health", (req, res) => {
   const databaseConnected = mongoose.connection.readyState === 1;
+
   res.status(databaseConnected ? 200 : 503).json({
     status: databaseConnected ? "ok" : "unavailable",
     database: databaseConnected ? "connected" : "disconnected",
   });
 });
 
-// ===============================
+// =================================
+// AUTHENTICATION ROUTES
+// =================================
+
+app.use("/api/auth", authRoutes);
+
+// =================================
+// PROTECTED SCRAPING ROUTES
+// =================================
+
+app.use("/api/scrapes", authMiddleware);
+
+// =================================
 // GET ALL SCRAPED RECORDS
-// ===============================
+// =================================
 
 app.get("/api/scrapes", async (req, res) => {
   try {
@@ -71,6 +112,7 @@ app.get("/api/scrapes", async (req, res) => {
     }).sort({ scrapedDate: -1 });
 
     res.status(200).json(records);
+
   } catch (error) {
     console.error("Fetch records error:", error);
 
@@ -80,9 +122,9 @@ app.get("/api/scrapes", async (req, res) => {
   }
 });
 
-// ===============================
+// =================================
 // GET SINGLE SCRAPED RECORD
-// ===============================
+// =================================
 
 app.get("/api/scrapes/:id", async (req, res) => {
   try {
@@ -104,6 +146,7 @@ app.get("/api/scrapes/:id", async (req, res) => {
     }
 
     res.status(200).json(record);
+
   } catch (error) {
     console.error("Fetch single record error:", error);
 
@@ -113,10 +156,9 @@ app.get("/api/scrapes/:id", async (req, res) => {
   }
 });
 
-// ===============================
+// =================================
 // SAVE SCRAPED RECORD
-// ===============================
-
+// =================================
 
 app.post("/api/scrapes", async (req, res) => {
   try {
@@ -128,10 +170,8 @@ app.post("/api/scrapes", async (req, res) => {
       });
     }
 
-    // Scrape the actual website
     const scrapedResult = await scrapeWebsite(url.trim());
 
-    // Save scraped information in MongoDB
     const record = await ScrapedData.create({
       owner: req.user.id,
       url: scrapedResult.url,
@@ -147,13 +187,24 @@ app.post("/api/scrapes", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Scraping error:", error.code || error.name || "Unknown error");
+    console.error(
+      "Scraping error:",
+      error.code || error.name || "Unknown error"
+    );
 
-    const statusCode = error.statusCode
-      || (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT" ? 504 : 502);
+    const statusCode =
+      error.statusCode ||
+      (
+        error.code === "ECONNABORTED" ||
+        error.code === "ETIMEDOUT"
+          ? 504
+          : 502
+      );
+
     const message = error.statusCode
       ? error.message
-      : error.code === "ECONNABORTED" || error.code === "ETIMEDOUT"
+      : error.code === "ECONNABORTED" ||
+        error.code === "ETIMEDOUT"
         ? "The website request timed out."
         : error.response
           ? `The website returned HTTP ${error.response.status}.`
@@ -165,9 +216,9 @@ app.post("/api/scrapes", async (req, res) => {
   }
 });
 
-// ===============================
+// =================================
 // DELETE SCRAPED RECORD
-// ===============================
+// =================================
 
 app.delete("/api/scrapes/:id", async (req, res) => {
   try {
@@ -191,6 +242,7 @@ app.delete("/api/scrapes/:id", async (req, res) => {
     res.status(200).json({
       message: "Record deleted successfully",
     });
+
   } catch (error) {
     console.error("Delete record error:", error);
 
@@ -200,9 +252,9 @@ app.delete("/api/scrapes/:id", async (req, res) => {
   }
 });
 
-// ===============================
+// =================================
 // START SERVER
-// ===============================
+// =================================
 
 export async function startServer() {
   if (!process.env.JWT_SECRET?.trim()) {
@@ -212,6 +264,7 @@ export async function startServer() {
   }
 
   const port = Number(process.env.PORT || 5000);
+
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("PORT must be a valid TCP port.");
   }
@@ -223,11 +276,16 @@ export async function startServer() {
     console.log("Web Scraper Backend Started");
     console.log(`Listening on port ${port}`);
     console.log(`Database: ${mongoose.connection.name}`);
+    console.log("Allowed frontend origins:", allowedOrigins);
     console.log("--------------------------------");
   });
 
   return server;
 }
+
+// =================================
+// RUN SERVER
+// =================================
 
 if (
   process.argv[1] &&

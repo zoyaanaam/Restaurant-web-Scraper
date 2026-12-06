@@ -1,13 +1,15 @@
-
 import { useState } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/auth";
 
-// Theme
-const GREEN = "#082a22";
-const CHALK = "#eef3e2";
-const CHALK_SOFT = "rgba(238, 243, 226, 0.75)";
-const BUTTER = "#ffd84d";
+// Theme (matches Home.css "aurora studio")
+const INK = "#16122b";
+const INK_SOFT = "rgba(22, 18, 43, 0.72)";
+const PAPER = "rgba(250, 246, 238, 0.85)";
+const LEMON = "#ffe66d";
+const VIOLET = "#6c4dff";
+const VIOLET_DEEP = "#4b2fe0";
+const CORAL = "#ff6f61";
 
 const styles = {
   nav: {
@@ -22,19 +24,21 @@ const styles = {
     minHeight: 72,
     margin: 0,
     padding: "12px max(24px, calc((100% - 1120px) / 2))",
-    background: GREEN,
-    borderBottom: "1px solid rgba(238, 243, 226, 0.14)",
+    background: PAPER,
+    backdropFilter: "blur(12px)",
+    WebkitBackdropFilter: "blur(12px)",
+    borderBottom: `1.5px solid ${INK}`,
     fontFamily:
-      '"Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif',
+      '"Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif',
   },
   brand: {
     display: "inline-flex",
     alignItems: "center",
     gap: 12,
-    color: CHALK,
+    color: INK,
     fontSize: "clamp(15px, 4vw, 19px)",
-    fontWeight: 800,
-    letterSpacing: "-0.02em",
+    fontWeight: 700,
+    letterSpacing: "-0.03em",
     textDecoration: "none",
   },
   brandIcon: {
@@ -42,11 +46,13 @@ const styles = {
     placeItems: "center",
     width: 36,
     height: 36,
-    borderRadius: 10,
-    background: BUTTER,
-    color: GREEN,
+    borderRadius: 12,
+    background: `linear-gradient(135deg, ${VIOLET}, ${CORAL})`,
+    border: `1.5px solid ${INK}`,
+    color: "#fff",
     fontSize: 18,
     fontWeight: 700,
+    transition: "transform 0.2s",
   },
   links: {
     display: "flex",
@@ -56,50 +62,59 @@ const styles = {
     gap: 6,
   },
   link: {
-    padding: "9px 14px",
+    padding: "8px 14px",
     borderRadius: 999,
+    border: "1.5px solid transparent",
     fontSize: 14,
-    fontWeight: 600,
+    fontWeight: 500,
     textDecoration: "none",
     whiteSpace: "nowrap",
-    transition: "background 0.15s, color 0.15s",
+    transition: "background 0.15s, color 0.15s, border-color 0.15s",
   },
   register: {
-    padding: "9px 16px",
+    padding: "9px 18px",
     borderRadius: 999,
-    background: BUTTER,
-    color: GREEN,
+    background: `linear-gradient(120deg, ${VIOLET}, ${VIOLET_DEEP})`,
+    color: "#fff",
     fontSize: 14,
-    fontWeight: 700,
+    fontWeight: 600,
     textDecoration: "none",
     whiteSpace: "nowrap",
   },
   user: {
-    color: CHALK_SOFT,
+    color: INK_SOFT,
     fontSize: 13,
+    fontWeight: 500,
     padding: "0 6px",
   },
   logout: {
-    padding: "9px 14px",
+    padding: "8px 16px",
     borderRadius: 999,
-    border: "1px solid rgba(238,243,226,0.35)",
+    border: `1.5px solid ${INK}`,
     background: "transparent",
-    color: CHALK,
+    color: INK,
+    fontFamily: "inherit",
     fontSize: 14,
     fontWeight: 600,
     cursor: "pointer",
+    transition: "background 0.15s",
   },
 };
 
 function linkStyle(isActive, isHovered) {
   if (isActive) {
-    return { ...styles.link, background: CHALK, color: GREEN };
+    return {
+      ...styles.link,
+      background: LEMON,
+      borderColor: INK,
+      color: INK,
+    };
   }
 
   return {
     ...styles.link,
-    background: isHovered ? "rgba(238, 243, 226, 0.12)" : "transparent",
-    color: isHovered ? CHALK : CHALK_SOFT,
+    background: isHovered ? "rgba(22, 18, 43, 0.06)" : "transparent",
+    color: isHovered ? INK : INK_SOFT,
   };
 }
 
