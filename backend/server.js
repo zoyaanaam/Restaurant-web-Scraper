@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -21,7 +20,8 @@ export const app = express();
 // =================================
 
 const allowedOrigins = [
-  "https://web-scraper-1-w5l6.onrender.com",
+  "https://restaurant-web-scraper-1.onrender.com",
+  "https://web-scraper-1-w5l6.onrender.com", // old frontend URL (optional)
   "http://localhost:5173",
 ];
 
@@ -40,7 +40,7 @@ const corsOptions = {
       callback(null, true);
     } else {
       console.error("Blocked by CORS:", origin);
-      callback(new Error("Not allowed by CORS"));
+      callback(null, false);
     }
   },
 
