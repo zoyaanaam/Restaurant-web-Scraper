@@ -1,8 +1,8 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/auth";
 import API_BASE_URL from "../api";
+import "./Auth.css";
 
 export default function Login() {
   const [form, setForm] = useState({
@@ -56,39 +56,60 @@ export default function Login() {
   }
 
   return (
-    <main style={{ maxWidth: "420px", margin: "60px auto", padding: "24px" }}>
-      <h1>Welcome Back</h1>
-      <p>Login to explore restaurant websites.</p>
+    <main className="auth-page">
+      <section className="auth-card" aria-labelledby="login-title">
+        <span className="auth-eyebrow">RESTAURANT DATA EXPLORER</span>
 
-      <form onSubmit={handleSubmit}>
-        <label>Email</label>
-        <input
-          name="email"
-          type="email"
-          value={form.email}
-          onChange={handleChange}
-          required
-        />
+        <div className="auth-heading">
+          <h1 id="login-title">Welcome Back</h1>
+          <p>Login to explore restaurant websites.</p>
+        </div>
 
-        <label>Password</label>
-        <input
-          name="password"
-          type="password"
-          value={form.password}
-          onChange={handleChange}
-          required
-        />
+        <form className="auth-form" onSubmit={handleSubmit}>
+          <div className="auth-field">
+            <label htmlFor="login-email">Email</label>
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              placeholder="you@example.com"
+              value={form.email}
+              onChange={handleChange}
+              autoComplete="email"
+              required
+            />
+          </div>
 
-        {error && <p style={{ color: "red" }}>{error}</p>}
+          <div className="auth-field">
+            <label htmlFor="login-password">Password</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              placeholder="Enter your password"
+              value={form.password}
+              onChange={handleChange}
+              autoComplete="current-password"
+              required
+            />
+          </div>
 
-        <button type="submit" disabled={loading}>
-          {loading ? "Logging in..." : "Login"}
-        </button>
-      </form>
+          {error && (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
+          )}
 
-      <p>
-        Don't have an account? <Link to="/register">Register</Link>
-      </p>
+          <button className="auth-submit" type="submit" disabled={loading}>
+            {loading ? "Logging in..." : "Login"}
+            {!loading && <span aria-hidden="true">→</span>}
+          </button>
+        </form>
+
+        <p className="auth-switch">
+          Don't have an account? <Link to="/register">Register</Link>
+        </p>
+      </section>
     </main>
   );
 }

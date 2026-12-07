@@ -1,7 +1,7 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API_BASE_URL from "../api";
+import "./Auth.css";
 
 export default function Register() {
   const [form, setForm] = useState({
@@ -54,49 +54,75 @@ export default function Register() {
   }
 
   return (
-    <main style={{ maxWidth: "420px", margin: "60px auto", padding: "24px" }}>
-      <h1>Create Account</h1>
-      <p>Register to start exploring restaurant websites.</p>
+    <main className="auth-page">
+      <section className="auth-card" aria-labelledby="register-title">
+        <span className="auth-eyebrow">RESTAURANT DATA EXPLORER</span>
 
-      <form onSubmit={handleSubmit}>
-        <label>Name</label>
-        <input
-          name="name"
-          type="text"
-          value={form.name}
-          onChange={handleChange}
-          required
-        />
+        <div className="auth-heading">
+          <h1 id="register-title">Create Account</h1>
+          <p>Register to start exploring restaurant websites.</p>
+        </div>
 
-        <label>Email</label>
-        <input
-          name="email"
-          type="email"
-          value={form.email}
-          onChange={handleChange}
-          required
-        />
+        <form className="auth-form" onSubmit={handleSubmit}>
+          <div className="auth-field">
+            <label htmlFor="register-name">Name</label>
+            <input
+              id="register-name"
+              name="name"
+              type="text"
+              placeholder="Your name"
+              value={form.name}
+              onChange={handleChange}
+              autoComplete="name"
+              required
+            />
+          </div>
 
-        <label>Password</label>
-        <input
-          name="password"
-          type="password"
-          value={form.password}
-          onChange={handleChange}
-          minLength={6}
-          required
-        />
+          <div className="auth-field">
+            <label htmlFor="register-email">Email</label>
+            <input
+              id="register-email"
+              name="email"
+              type="email"
+              placeholder="you@example.com"
+              value={form.email}
+              onChange={handleChange}
+              autoComplete="email"
+              required
+            />
+          </div>
 
-        {error && <p style={{ color: "red" }}>{error}</p>}
+          <div className="auth-field">
+            <label htmlFor="register-password">Password</label>
+            <input
+              id="register-password"
+              name="password"
+              type="password"
+              placeholder="At least 6 characters"
+              value={form.password}
+              onChange={handleChange}
+              autoComplete="new-password"
+              minLength={6}
+              required
+            />
+          </div>
 
-        <button type="submit" disabled={loading}>
-          {loading ? "Creating account..." : "Register"}
-        </button>
-      </form>
+          {error && (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
+          )}
 
-      <p>
-        Already registered? <Link to="/login">Login</Link>
-      </p>
+          <button className="auth-submit" type="submit" disabled={loading}>
+            {loading ? "Creating account..." : "Create Account"}
+            {!loading && <span aria-hidden="true">→</span>}
+          </button>
+        </form>
+
+        <p className="auth-switch">
+          Already registered? <Link to="/login">Login</Link>
+        </p>
+      </section>
     </main>
   );
 }
